@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bright Dripping Particle Heart</title>
+
+  <!-- โหลดฟอนต์สวยๆ จาก Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Mali:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="heartCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("heartCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // ==========================================
+    // ✏️ ตั้งค่ารูปภาพและข้อความตรงนี้ได้เลยครับ
+    // ==========================================
+    const IMAGE_URL = ""; // ชื่อไฟล์รูปในโฟลเดอร์เดียวกัน หรือลิงก์ URL รูปภาพ
+    const CENTER_NAME = ""; // ชื่อ / หัวข้อ
+    const MESSAGE_TEXT = ""; // ข้อความ (ใช้ \n เพื่อขึ้นบรรทัดใหม่)
+
+    let particles = [];
+    let drips = [];
+    let startTime = null;
+    let animationFrameId = null;
+
+    const centerImg = new Image();
+    let isImageLoaded = false;
+
+    centerImg.onload = () => {
+      isImageLoaded = true;
+    };
+    centerImg.src = IMAGE_URL;
+
+    function heartPoint(t) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t)
+      );
+      return { x, y };
+    }
+
+    function createHeartClipPath(ctx, cx, cy, s) {
+      ctx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const t = (i / 100) * Math.PI * 2;
+        const hp = heartPoint(t);
+        const px = cx + hp.x * s;
+        const py = cy + hp.y * s;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function init() {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const minDim = Math.min(width, height);
+      const scale = minDim * 0.026;
+      const centerX = width * 0.5;
+      const centerY = height * 0.42;
+      const innerRatio = 0.30;
+
+      particles = [];
+      drips = [];
+
+      const ringCount = 4600;
+      for (let i = 0; i < ringCount; i++) {
+        const t = Math.random() * Math.PI * 2;
+        const hp = heartPoint(t);
+
+        const spread = Math.pow(Math.random(), 1.25);
+        const r = innerRatio + (1 - innerRatio) * spread;
+
+        const jitterX = (Math.random() - 0.5) * scale * 0.32 * spread;
+        const jitterY = (Math.random() - 0.5) * scale * 0.32 * spread;
+
+        const targetX = centerX + hp.x * scale * r + jitterX;
+        const targetY = centerY + hp.y * scale * r + jitterY;
+
+        const startX = centerX + hp.x * scale * (innerRatio * 0.6);
+        const startY = centerY + hp.y * scale * (innerRatio * 0.6);
+
+        const edgeGlow = Math.exp(-spread * 4.5);
+
+        particles.push({
+          startX,
+          startY,
+          targetX,
+          targetY,
+          size: 1.2 + Math.random() * 1.8 + edgeGlow * 1.1,
+          alpha: 0.55 + Math.random() * 0.45,
+          delay: spread * 1.8 + Math.random() * 0.35,
+          duration: 1.2 + Math.random() * 0.6,
+          twinkleSpeed: 2.5 + Math.random() * 4,
+          twinkleOffset: Math.random() * Math.PI * 2,
+          dripPhase: Math.random() * Math.PI * 2,
+          dripAmp: (1.5 + Math.random() * 6) * spread
+        });
+      }
+
+      const topY = centerY + heartPoint(0).y * scale;
+      const bottomY = centerY + heartPoint(Math.PI).y * scale;
+      const innerTopY = centerY + heartPoint(0).y * scale * innerRatio;
+      const innerBottomY = centerY + heartPoint(Math.PI).y * scale * innerRatio;
+
+      const lineCount = 1300;
+      for (let i = 0; i < lineCount; i++) {
+        const y = topY + Math.random() * (bottomY - topY);
+        if (y > innerTopY && y < innerBottomY) continue;
+
+        const gaussian = (Math.random() + Math.random() + Math.random() - 1.5) * 2;
+        const x = centerX + gaussian * (scale * 0.28);
+        const distFromCenter = Math.abs(gaussian);
+        const brightness = Math.max(0, 1 - distFromCenter * 0.5);
+
+        particles.push({
+          startX: centerX,
+          startY: centerY,
+          targetX: x,
+          targetY: y,
+          size: 1.3 + Math.random() * 1.6 + brightness * 0.9,
+          alpha: 0.6 + brightness * 0.4,
+          delay: Math.random() * 1.4,
+          duration: 1.0 + Math.random() * 0.5,
+          twinkleSpeed: 3 + Math.random() * 3,
+          twinkleOffset: Math.random() * Math.PI * 2,
+          dripPhase: Math.random() * Math.PI * 2,
+          dripAmp: 2 + Math.random() * 5
+        });
+      }
+
+      const dripCount = 140;
+      for (let i = 0; i < dripCount; i++) {
+        const t = Math.PI * (0.42 + Math.random() * 1.16);
+        const r = 0.55 + Math.random() * 0.48;
+        const hp = heartPoint(t);
+
+        const originX = centerX + hp.x * scale * r + (Math.random() - 0.5) * 6;
+        const originY = centerY + hp.y * scale * r;
+
+        drips.push({
+          originX,
+          originY,
+          yOffset: Math.random() * (scale * 4.5),
+          maxDrop: scale * (2.5 + Math.random() * 4.5),
+          speed: 18 + Math.random() * 34,
+          size: 1.5 + Math.random() * 2.0,
+          tailLength: 14 + Math.random() * 26,
+          startDelay: 1.2 + Math.random() * 2.0
+        });
+      }
+
+      startTime = performance.now();
+      animate(startTime);
+    }
+
+    function easeOutQuart(x) {
+      return 1 - Math.pow(1 - x, 4);
+    }
+
+    function animate(now) {
+      const elapsed = (now - startTime) / 1000;
+      const dt = 0.016;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const minDim = Math.min(width, height);
+      const scale = minDim * 0.026;
+      const centerX = width * 0.5;
+      const centerY = height * 0.42;
+      const innerRatio = 0.30;
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, width, height);
+
+      const bgGlow = ctx.createRadialGradient(
+        centerX,
+        centerY,
+        scale * 1.5,
+        centerX,
+        centerY,
+        scale * 18
+      );
+      bgGlow.addColorStop(0, "rgba(180, 10, 20, 0.24)");
+      bgGlow.addColorStop(0.55, "rgba(90, 2, 8, 0.10)");
+      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = bgGlow;
+      ctx.fillRect(0, 0, width, height);
+
+      const pulse = elapsed > 2.0 ? 1 + Math.sin((elapsed - 2.0) * 3.0) * 0.018 : 1;
+
+      if (isImageLoaded && elapsed > 0.5) {
+        const imgProgress = Math.min(1, (elapsed - 0.5) / 1.4);
+        const imgAlpha = easeOutQuart(imgProgress);
+        const innerScale = scale * (innerRatio * 0.96) * pulse;
+
+        ctx.save();
+        ctx.globalAlpha = imgAlpha;
+        createHeartClipPath(ctx, centerX, centerY, innerScale);
+        ctx.clip();
+
+        const boxSize = innerScale * 34;
+        const imgRatio = centerImg.width / centerImg.height;
+        let drawW = boxSize;
+        let drawH = boxSize;
+        if (imgRatio > 1) {
+          drawW = boxSize * imgRatio;
+        } else {
+          drawH = boxSize / imgRatio;
+        }
+
+        ctx.drawImage(
+          centerImg,
+          centerX - drawW / 2,
+          centerY - drawH / 2 + innerScale * 1.5,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      }
+
+      ctx.globalCompositeOperation = "lighter";
+
+      for (const p of particles) {
+        if (elapsed < p.delay) continue;
+
+        const progress = Math.min(1, (elapsed - p.delay) / p.duration);
+        const eased = easeOutQuart(progress);
+
+        let curX = p.startX + (p.targetX - p.startX) * eased;
+        let curY = p.startY + (p.targetY - p.startY) * eased;
+
+        const dripWave = progress >= 1
+          ? Math.max(0, Math.sin(elapsed * 1.3 + p.dripPhase)) * p.dripAmp
+          : 0;
+
+        curX = centerX + (curX - centerX) * pulse;
+        curY = centerY + (curY - centerY) * pulse + dripWave;
+
+        const twinkle = 0.8 + 0.2 * Math.sin(elapsed * p.twinkleSpeed + p.twinkleOffset);
+        const currentAlpha = Math.min(1, p.alpha * eased * twinkle);
+
+        ctx.beginPath();
+        ctx.arc(curX, curY, p.size * 1.75, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 22, 22, ${(currentAlpha * 0.28).toFixed(3)})`;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(curX, curY, p.size * 0.85, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 95, 75, ${(currentAlpha * 0.95).toFixed(3)})`;
+        ctx.fill();
+      }
+
+      for (const d of drips) {
+        if (elapsed < d.startDelay) continue;
+
+        d.yOffset += d.speed * dt;
+        if (d.yOffset > d.maxDrop) {
+          d.yOffset = 0;
+        }
+
+        const lifeRatio = 1 - d.yOffset / d.maxDrop;
+        const dropX = centerX + (d.originX - centerX) * pulse;
+        const dropY = centerY + (d.originY - centerY) * pulse + d.yOffset;
+
+        const grad = ctx.createLinearGradient(dropX, dropY - d.tailLength, dropX, dropY);
+        grad.addColorStop(0, "rgba(255, 20, 20, 0)");
+        grad.addColorStop(1, `rgba(255, 55, 45, ${(lifeRatio * 0.85).toFixed(3)})`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = d.size * 1.1;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(dropX, dropY - d.tailLength);
+        ctx.lineTo(dropX, dropY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(dropX, dropY, d.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 110, 90, ${(lifeRatio * 0.95).toFixed(3)})`;
+        ctx.fill();
+      }
+
+      ctx.globalCompositeOperation = "source-over";
+
+      // วาดชื่อและข้อความด้านล่างหัวใจ
+      if (elapsed > 0.8) {
+        const textProgress = Math.min(1, (elapsed - 0.8) / 1.5);
+        const textAlpha = easeOutQuart(textProgress);
+        const textBaseY = centerY + scale * 18.2;
+
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        if (CENTER_NAME.trim()) {
+          const titleSize = Math.max(26, Math.min(56, minDim * 0.068));
+          // ฟอนต์ชื่อ: Great Vibes (สลับเป็น "Playfair Display", "Dancing Script", "Charm" ได้)
+          ctx.font = `400 ${titleSize}px "Great Vibes", Georgia, cursive`;
+          ctx.shadowColor = `rgba(255, 40, 60, ${(0.95 * textAlpha).toFixed(3)})`;
+          ctx.shadowBlur = 20;
+          ctx.fillStyle = `rgba(255, 245, 247, ${textAlpha.toFixed(3)})`;
+          ctx.fillText(CENTER_NAME, centerX, textBaseY);
+
+          ctx.shadowBlur = 6;
+          ctx.fillText(CENTER_NAME, centerX, textBaseY);
+        }
+
+        if (MESSAGE_TEXT.trim()) {
+          const msgY = textBaseY + minDim * 0.065;
+          const msgSize = Math.max(17, Math.min(28, minDim * 0.034));
+          // ฟอนต์ข้อความ: Mali (สลับเป็น "Dancing Script", "Charm" ได้)
+          ctx.font = `600 ${msgSize}px "Mali", Tahoma, cursive`;
+          ctx.shadowColor = `rgba(255, 45, 70, ${(0.85 * textAlpha).toFixed(3)})`;
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = `rgba(255, 215, 222, ${(0.95 * textAlpha).toFixed(3)})`;
+
+          const lines = MESSAGE_TEXT.split("\n");
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, centerX, msgY + idx * (msgSize * 1.45));
+          });
+        }
+
+        ctx.restore();
+      }
+
+      animationFrameId = requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", init);
+    window.addEventListener("click", init);
+    init();
+  </script>
+</body>
+</html>
